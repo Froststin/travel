@@ -15,7 +15,7 @@
  *   INVEST_USERS      綁定的 LINE userId（逗號分隔）
  *   INVEST_MENU_VERSION / INVEST_MENU_IDS / INVEST_MENU_TRIED_AT   投資分頁圖文選單（自動維護）
  *
- * 圖文選單：「旅遊｜投資」雙分頁選單（圖片由 tools/make_invest_menu.py 產生）。INVEST_PUBLIC 為 true 時是
+ * 圖文選單：「旅遊｜投資｜記帳」三分頁選單（圖片由 tools/make_invest_menu.py 產生；記帳分頁的按鈕在 Ledger.gs）。INVEST_PUBLIC 為 true 時是
  * 所有人的預設選單，false 時只有綁定的人會換成這組。改了圖或按鈕就把 INVEST_MENU_VERSION 加 1。
  * 從 true 改回 false 時，要把 Config.gs 的 RICHMENU_VERSION 加 1，讓預設選單重建回原本的旅遊選單。
  * ============================================================ */
@@ -735,9 +735,9 @@ function investPush_(body) {
   return { ok: true, sent: users.length, cards: fallback ? 0 : cards.length };
 }
 
-/* ---------- 圖文選單：「旅遊｜投資」雙分頁，只給綁定的人 ---------- */
-const INVEST_MENU_VERSION = '2'; // 2：投資分頁下排改成 4 格，加上「模型參數」
-const INVEST_MENU_ALIAS = { travel: 'invest-tab-travel', invest: 'invest-tab-invest' };
+/* ---------- 圖文選單：「旅遊｜投資｜記帳」三分頁（INVEST_PUBLIC 為 false 時只給綁定的人） ---------- */
+const INVEST_MENU_VERSION = '3'; // 2：投資分頁下排改成 4 格，加上「模型參數」；3：加「記帳」分頁（Ledger.gs 的 ledgerMenuActions_）
+const INVEST_MENU_ALIAS = { travel: 'invest-tab-travel', invest: 'invest-tab-invest', ledger: 'invest-tab-ledger' };
 
 function investMenuIds_() {
   return prop_('INVEST_MENU_IDS').split(',').filter(Boolean);
@@ -774,17 +774,23 @@ function setupInvestMenus_() {
     const x = Math.round((c * 2500) / n);
     return { x, y: TAB_H + row * ROW_H, width: Math.round(((c + 1) * 2500) / n) - x, height: ROW_H };
   });
-  const tabs = ['travel', 'invest'].map((name, i) => ({
-    bounds: { x: i * 1250, y: 0, width: 1250, height: TAB_H },
-    action: { type: 'richmenuswitch', richMenuAliasId: INVEST_MENU_ALIAS[name], data: `invest-menu:${name}` },
-  }));
+  const tabNames = Object.keys(INVEST_MENU_ALIAS);
+  const tabs = tabNames.map((name, i) => {
+    const x = Math.round((i * 2500) / tabNames.length);
+    return {
+      bounds: { x, y: 0, width: Math.round(((i + 1) * 2500) / tabNames.length) - x, height: TAB_H },
+      action: { type: 'richmenuswitch', richMenuAliasId: INVEST_MENU_ALIAS[name], data: `invest-menu:${name}` },
+    };
+  });
   const defs = {
     travel: { name: '旅程手帖選單（含投資分頁）', chatBarText: '旅程選單',
       areas: cols(3, 0).concat(cols(4, 1)).map((bounds, i) => ({ bounds, action: travelMenuActions_()[i] })) },
     invest: { name: '投資選單', chatBarText: '投資選單',
       areas: cols(3, 0).concat(cols(4, 1)).map((bounds, i) => ({ bounds, action: { type: 'message', text: INVEST_MENU[i][1] } })) },
+    ledger: { name: '記帳選單', chatBarText: '記帳選單',
+      areas: cols(3, 0).concat(cols(4, 1)).map((bounds, i) => ({ bounds, action: ledgerMenuActions_()[i] })) },
   };
-  // 先確認兩張圖都抓得到，再建立選單，避免留下沒有圖片的空選單
+  // 先確認每張圖都抓得到，再建立選單，避免留下沒有圖片的空選單
   const images = {};
   Object.keys(defs).forEach((name) => {
     const url = `${SITE_URL}gas/investmenu-${name}-v${INVEST_MENU_VERSION}.png`;
@@ -815,11 +821,11 @@ function setupInvestMenus_() {
 
   const old = investMenuIds_();
   const props = PropertiesService.getScriptProperties();
-  props.setProperty('INVEST_MENU_IDS', `${ids.travel},${ids.invest}`);
+  props.setProperty('INVEST_MENU_IDS', tabNames.map((name) => ids[name]).join(',')); // 第一個是旅遊分頁（預設）
   props.setProperty('INVEST_MENU_VERSION', INVEST_MENU_VERSION);
   investUsers_().forEach(investLinkMenu_);
   old.forEach((id) => lineApi_(`richmenu/${id}`, null, 'delete'));
-  console.log(`投資圖文選單已建立：${ids.travel}／${ids.invest}`);
+  console.log(`分頁圖文選單已建立：${tabNames.map((name) => ids[name]).join('／')}`);
 }
 
 /** 把某個人的圖文選單換成雙分頁版（預設停在「旅遊」分頁）；選單還沒建立時先不動，下次會自動補上 */

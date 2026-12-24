@@ -140,8 +140,12 @@ function handleText_(ctx, rawText) {
   if (/^(說明|幫助|help|指令|怎麼用|使用說明|功能|\?)$/i.test(text)) return say_(ctx, textMsg_(HELP_TEXT));
   if (/^(取消|算了|不用了|不要)$/.test(text)) return say_(ctx, textMsg_('好的，已取消。'));
   if (handleInvestText_(ctx, text)) return;
-  if (/^(?:記帳系統|個人記帳)$/.test(text)) {
-    return say_(ctx, textMsg_('💰 記帳系統：日常收支、信用卡、分期與預計收支（和旅程的帳分開）', [qUri_('開啟記帳系統', LEDGER_URL), ...defaultQuick_()]));
+  if (/^(?:記帳系統|個人記帳|記帳說明)$/.test(text)) {
+    return say_(ctx, textMsg_(LEDGER_HELP, [qUri_('開啟記帳系統', LEDGER_URL), qMsg_('📲 加到桌面', '記帳桌面'), ...defaultQuick_()]));
+  }
+  if (/^(?:記帳桌面|記帳加到桌面)$/.test(text)) {
+    // openExternalBrowser=1：LINE 改用外部瀏覽器（iPhone 是 Safari）開啟，才能加到主畫面
+    return say_(ctx, textMsg_(LEDGER_DESKTOP_HELP, [qUri_('用 Safari 開啟', `${SITE_URL}ledger/?openExternalBrowser=1`), qUri_('開啟記帳系統', LEDGER_URL), ...defaultQuick_()]));
   }
   if (/^(?:記帳|帳目|帳本|記帳清單|看帳)$/.test(text)) return cmdExpenseView_(ctx);
   // 記帳：沒寫「付」時，名字要是某趟旅程的成員才算

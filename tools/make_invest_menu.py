@@ -1,11 +1,13 @@
-"""產生「旅遊｜投資」雙分頁圖文選單的兩張圖（2500×1686）。
+"""產生「旅遊｜投資｜記帳」三分頁圖文選單的圖（每張 2500×1686）。
 
-只有綁定投資日報的人會看到這組選單；其他人仍是原本的 gas/richmenu-v2.png。
-執行：python tools/make_invest_menu.py（需要 Pillow，字型用 macOS 內建的蘋方與 Apple Color Emoji）
-改了圖要把 gas/Invest.gs 的 INVEST_MENU_VERSION 加 1，檔名跟著換。
+執行：python tools/make_invest_menu.py <版本>（需要 Pillow）
+  - macOS：蘋方＋Apple Color Emoji
+  - Windows：微軟正黑體＋Segoe UI Emoji
+改了圖要把 gas/Invest.gs 的 INVEST_MENU_VERSION 改成同一個版本，檔名跟著換。
 """
 
 import glob
+import os
 import sys
 from pathlib import Path
 
@@ -16,18 +18,24 @@ VERSION = sys.argv[1] if len(sys.argv) > 1 else "1"
 OUT = Path(__file__).resolve().parent.parent / "gas"
 
 PINGFANG = (glob.glob("/System/Library/AssetsV2/com_apple_MobileAsset_Font*/*/AssetData/PingFang.ttc")
-            + glob.glob("/System/Library/Fonts/**/PingFang.ttc", recursive=True))[0]
-EMOJI = "/System/Library/Fonts/Apple Color Emoji.ttc"
+            + glob.glob("/System/Library/Fonts/**/PingFang.ttc", recursive=True))
+WIN_FONTS = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts")
+APPLE_EMOJI = "/System/Library/Fonts/Apple Color Emoji.ttc"
+EMOJI = APPLE_EMOJI if os.path.exists(APPLE_EMOJI) else os.path.join(WIN_FONTS, "seguiemj.ttf")
 
 
 def font(size, weight="Semibold"):
-    index = {"Regular": 2, "Medium": 6, "Semibold": 10, "Light": 14}[weight]  # PingFang TC
-    return ImageFont.truetype(PINGFANG, size, index=index)
+    if PINGFANG:
+        index = {"Regular": 2, "Medium": 6, "Semibold": 10, "Light": 14}[weight]  # PingFang TC
+        return ImageFont.truetype(PINGFANG[0], size, index=index)
+    bold = weight in ("Semibold", "Medium")
+    return ImageFont.truetype(os.path.join(WIN_FONTS, "msjhbd.ttc" if bold else "msjh.ttc"), size)
 
 
 def emoji(char, size):
-    """Apple Color Emoji 只有固定幾種點陣大小：先用 160 畫，再縮放到需要的大小。"""
+    """Apple Color Emoji 只有固定幾種點陣大小：先用 160 畫，再縮放到需要的大小（Segoe 也照做，結果一致）。"""
     f = ImageFont.truetype(EMOJI, 160)
+    char = char.replace("️", "")  # Segoe 會把變體符號當成另一個字，置中時整個圖示偏掉
     tile = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
     ImageDraw.Draw(tile).text((100, 100), char, font=f, embedded_color=True, anchor="mm")
     return tile.resize((size, size), Image.LANCZOS)
@@ -47,22 +55,25 @@ def draw_cell(img, box, colors, icon, title, subtitle):
     d.text((cx, y0 + int(h * 0.82)), subtitle, font=font(50, "Regular"), fill=colors["sub"], anchor="mm")
 
 
+TABS = [("travel", "🧭  旅遊"), ("invest", "📈  投資"), ("ledger", "💰  記帳")]  # 順序要跟 gas/Invest.gs 的 INVEST_MENU_ALIAS 一致
+
+
 def draw_tabs(img, active, palettes):
     d = ImageDraw.Draw(img)
-    for i, (key, label) in enumerate([("travel", "🧭  旅遊"), ("invest", "📈  投資")]):
-        x0, x1 = i * W // 2, (i + 1) * W // 2
+    for i, (key, label) in enumerate(TABS):
+        x0, x1 = round(i * W / len(TABS)), round((i + 1) * W / len(TABS))
         on = key == active
         pal = palettes[key]
         d.rectangle((x0, 0, x1, TAB_H), fill=pal["tab_on"] if on else pal["tab_off"])
         icon, text = label.split("  ")
-        pic = emoji(icon, 120)
-        f = font(100 if on else 88, "Semibold" if on else "Regular")
+        pic = emoji(icon, 110)
+        f = font(96 if on else 84, "Semibold" if on else "Regular")
         tw = d.textlength(text, font=f)
-        start = (x0 + x1) // 2 - int(tw + 150) // 2
+        start = (x0 + x1) // 2 - int(tw + 140) // 2
         if not on:
             pic.putalpha(pic.getchannel("A").point(lambda a: int(a * 0.55)))
-        img.paste(pic, (start, TAB_H // 2 - 62), pic)
-        d.text((start + 150, TAB_H // 2 - 6), text, font=f, fill="#FFFFFF" if on else "#B8C4C9", anchor="lm")
+        img.paste(pic, (start, TAB_H // 2 - 58), pic)
+        d.text((start + 140, TAB_H // 2 - 6), text, font=f, fill="#FFFFFF" if on else "#B8C4C9", anchor="lm")
         if on:
             d.rectangle((x0 + 60, TAB_H - 16, x1 - 60, TAB_H), fill="#FFD54A")
 
@@ -70,6 +81,7 @@ def draw_tabs(img, active, palettes):
 PALETTES = {
     "travel": {"tab_on": "#17877B", "tab_off": "#0B4F49", "cells": ["#127268", "#17877B"], "line": "#0E5F57", "sub": "#CDEBE6"},
     "invest": {"tab_on": "#2A5C99", "tab_off": "#16324F", "cells": ["#1F4675", "#2A5C99"], "line": "#173A5E", "sub": "#CFE0F5"},
+    "ledger": {"tab_on": "#B4562E", "tab_off": "#5C2C17", "cells": ["#9A4826", "#B4562E"], "line": "#7A3A1E", "sub": "#F6DCCD"},
 }
 
 TRAVEL = [  # 上排 3 格、下排 4 格（跟原本的旅遊選單一樣）
@@ -79,6 +91,10 @@ TRAVEL = [  # 上排 3 格、下排 4 格（跟原本的旅遊選單一樣）
 INVEST = [  # 上排 3 格、下排 4 格（順序要跟 gas/Invest.gs 的 INVEST_MENU 一致）
     [("📂", "持股損益", "每檔收益率"), ("📝", "交易紀錄", "已實現損益"), ("📈", "報酬率", "每日損益")],
     [("🎯", "準確率", "模型勝率"), ("🔧", "模型參數", "參數與調整紀錄"), ("📊", "今日選股", "台股推薦"), ("🪙", "虛擬貨幣", "幣種推薦")],
+]
+LEDGER = [  # 上排 3 格、下排 4 格（順序要跟 gas/Ledger.gs 的 ledgerMenuActions_ 一致）
+    [("📅", "每日記帳", "依日期記一筆"), ("💳", "待繳款", "信用卡帳單"), ("🔮", "預計收支", "未來餘額預估")],
+    [("🏦", "帳戶", "餘額與明細"), ("📊", "月報", "分類統計"), ("📲", "加到桌面", "iPhone 主畫面"), ("💡", "記帳說明", "可以怎麼用")],
 ]
 
 
@@ -99,3 +115,4 @@ def make(name, rows):
 
 make("travel", TRAVEL)
 make("invest", INVEST)
+make("ledger", LEDGER)

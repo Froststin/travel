@@ -886,11 +886,12 @@ run('__clearCache()');
 ctx.__ev = { events: [{ type: 'message', replyToken: 'r', source: { userId: 'U1' }, message: { type: 'text', text: '說明' } }] };
 hook();
 const tabMenus = menuCreates().map((s) => s.body);
-check('投資選單：自動建立兩張分頁選單', tabMenus.length === 2 && tabMenus[0].areas.length === 9 && tabMenus[1].areas.length === 9 && props.INVEST_MENU_VERSION === '2' && props.INVEST_MENU_IDS.split(',').length === 2, JSON.stringify(tabMenus.map((m) => m && m.areas.length)));
-check('投資選單：每張最上面是「旅遊｜投資」分頁切換', tabMenus.every((m) => m.areas[0].action.type === 'richmenuswitch' && m.areas[0].action.richMenuAliasId === 'invest-tab-travel' && m.areas[1].action.richMenuAliasId === 'invest-tab-invest' && m.areas[0].bounds.width === 1250 && m.areas[1].bounds.x === 1250));
-check('投資選單：旅遊分頁保留原本七個按鈕', tabMenus[0].areas.slice(2).map((a) => a.action.text || a.action.type).join() === '今天,明天,所有旅程,日誌,uri,匯出,說明' && tabMenus[0].areas[2].bounds.y === 250 && tabMenus[0].areas[8].bounds.y + tabMenus[0].areas[8].bounds.height === 1686);
-check('投資選單：投資分頁七個按鈕（上 3 下 4）', tabMenus[1].areas.slice(2).map((a) => a.action.text).join() === '持股,交易紀錄,報酬率,準確率,模型,選股,虛擬貨幣' && tabMenus[1].areas[5].bounds.width === 625 && tabMenus[1].areas.every((a) => a.bounds.x + a.bounds.width <= 2500 && a.bounds.y + a.bounds.height <= 1686));
-check('投資選單：開放後設成所有人的預設選單', sent.some((s) => new RegExp(`user/all/richmenu/${props.INVEST_MENU_IDS.split(',')[0]}$`).test(s.url)) && props.INVEST_MENU_SCOPE === 'all');
+check('分頁選單：自動建立三張分頁選單（旅遊、投資、記帳）', tabMenus.length === 3 && tabMenus.every((m) => m.areas.length === 10) && props.INVEST_MENU_VERSION === '3' && props.INVEST_MENU_IDS.split(',').length === 3, JSON.stringify(tabMenus.map((m) => m && m.areas.length)));
+check('分頁選單：每張最上面是「旅遊｜投資｜記帳」分頁切換，三格剛好鋪滿', tabMenus.every((m) => m.areas.slice(0, 3).every((a) => a.action.type === 'richmenuswitch') && m.areas.slice(0, 3).map((a) => a.action.richMenuAliasId).join() === 'invest-tab-travel,invest-tab-invest,invest-tab-ledger' && m.areas[0].bounds.x === 0 && m.areas[1].bounds.x === m.areas[0].bounds.width && m.areas[2].bounds.x + m.areas[2].bounds.width === 2500));
+check('分頁選單：旅遊分頁保留原本七個按鈕', tabMenus[0].areas.slice(3).map((a) => a.action.text || a.action.type).join() === '今天,明天,所有旅程,日誌,uri,匯出,說明' && tabMenus[0].areas[3].bounds.y === 250 && tabMenus[0].areas[9].bounds.y + tabMenus[0].areas[9].bounds.height === 1686);
+check('分頁選單：投資分頁七個按鈕（上 3 下 4）', tabMenus[1].areas.slice(3).map((a) => a.action.text).join() === '持股,交易紀錄,報酬率,準確率,模型,選股,虛擬貨幣' && tabMenus[1].areas[6].bounds.width === 625 && tabMenus[1].areas.every((a) => a.bounds.x + a.bounds.width <= 2500 && a.bounds.y + a.bounds.height <= 1686));
+const ledgerBase = 'https://liff.line.me/2011768794-Lhly8AIw/ledger/';
+check('分頁選單：記帳分頁七個按鈕，前五個直接開到記帳網站的頁面', tabMenus[2].areas.slice(3).map((a) => a.action.uri || a.action.text).join() === [ledgerBase, `${ledgerBase}?tab=due`, `${ledgerBase}?tab=plan`, `${ledgerBase}?tab=acc`, `${ledgerBase}?tab=rep`, '記帳桌面', '記帳說明'].join());check('投資選單：開放後設成所有人的預設選單', sent.some((s) => new RegExp(`user/all/richmenu/${props.INVEST_MENU_IDS.split(',')[0]}$`).test(s.url)) && props.INVEST_MENU_SCOPE === 'all');
 sent.length = 0;
 hook();
 check('投資選單：已是最新版就不再重建', menuCreates().length === 0);
@@ -1703,6 +1704,9 @@ check('LINE 新增購物：預設數量 1、不確定', splitTrip().shopping.som
   check('記帳系統：快速按鈕有記帳系統', say('今天', 'U7').quick.some((i) => i.action.uri === ledgerUrl));
   check('記帳系統：「記帳」仍是旅程的帳', !say('記帳', 'U7').quick.slice(0, 1).some((i) => i.action.uri === ledgerUrl) && say('記帳', 'U7').text !== say('記帳系統', 'U7').text);
   check('說明有記帳系統', say('說明', 'U7').text.includes('記帳系統'));
+  check('記帳系統：「記帳說明」有用法，附開啟與加到桌面按鈕', say('記帳說明', 'U7').text.includes('記帳桌面') && say('記帳說明', 'U7').quick.some((i) => i.action.uri === ledgerUrl) && say('記帳說明', 'U7').quick.some((i) => i.action.text === '記帳桌面'));
+  const desk = say('記帳桌面', 'U7');
+  check('記帳系統：「記帳桌面」教加到主畫面，按鈕用外部瀏覽器開啟', desk.text.includes('加入主畫面') && desk.quick.some((i) => i.action.uri === 'https://froststin.github.io/travel/ledger/?openExternalBrowser=1'));
 
   // 個人行李：各自一份，旅伴看得到、改不到
   sp = exTrip();

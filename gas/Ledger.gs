@@ -13,6 +13,33 @@
  * 指令碼屬性（自動維護）：LEDGER_USERS、LEDGER_ROOT_FOLDER_ID、ledger_u_<userId 雜湊>
  * ============================================================ */
 
+/* ---------- LINE 入口：圖文選單「記帳」分頁（Invest.gs 的分頁選單）與文字指令（Bot.gs） ---------- */
+// 上排 3 格、下排 4 格，順序要跟 tools/make_invest_menu.py 的 LEDGER 一致
+function ledgerMenuActions_() {
+  const open = (q) => ({ type: 'uri', uri: `${LEDGER_URL}${q}` });
+  return [open(''), open('?tab=due'), open('?tab=plan'), open('?tab=acc'), open('?tab=rep'),
+    { type: 'message', text: '記帳桌面' }, { type: 'message', text: '記帳說明' }];
+}
+
+const LEDGER_HELP = [
+  '💰 記帳系統',
+  '日常收支、信用卡繳款與分期、預計收支、月報（和旅程的帳分開）',
+  '',
+  '・點「開啟記帳系統」，在 LINE 裡會自動登入',
+  '・下方選單切到「記帳」分頁，可以直接開待繳款、預計收支、帳戶、月報',
+  '・加到 iPhone 桌面：傳「記帳桌面」看步驟',
+  '・資料存在 Google 雲端硬碟，LINE 和桌面看到的是同一本帳',
+].join('\n');
+
+const LEDGER_DESKTOP_HELP = [
+  '📲 把記帳加到 iPhone 桌面',
+  '1. 點下方「用 Safari 開啟」',
+  '2. 按 Safari 下方的「分享」→「加入主畫面」',
+  '3. 從桌面開啟，用 LINE 登入一次（之後 30 天內不用再登入）',
+  '',
+  `網址：${SITE_URL}ledger/`,
+].join('\n');
+
 const LEDGER_ROOT_NAME = '記帳資料';
 const LEDGER_MAX_CHARS = 20 * 1024 * 1024; // 一本帳（含收據照片）最大約 20MB
 

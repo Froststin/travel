@@ -2,7 +2,7 @@
 
 手機記帳網站：https://froststin.github.io/travel/ledger/
 
-- 放在旅程手帖網站底下，比照投資日報：後端程式在旅程手帖的 Apps Script（`gas/Ledger.gs`），資料另外放；旅程手帖在 LINE 提供入口（傳「記帳系統」或點快速按鈕「💰 記帳系統」）
+- 放在旅程手帖網站底下，比照投資日報：後端程式在旅程手帖的 Apps Script（`gas/Ledger.gs`），資料另外放；旅程手帖在 LINE 提供入口：圖文選單「記帳」分頁（和「旅遊」「投資」並列）、傳「記帳系統」，或點快速按鈕「💰 記帳系統」
 - 登入共用旅程手帖的 LIFF（`2011768794-Lhly8AIw`），從 LINE 開啟 `https://liff.line.me/2011768794-Lhly8AIw/ledger/` 會自動登入
 - 帳本存在旅程手帖同一個 Google 帳號的雲端硬碟，放在另開的「記帳資料」資料夾，每人一個子資料夾
 - `config.js` 留空時是預覽模式：使用範例資料，只存在這個瀏覽器
