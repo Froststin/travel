@@ -170,7 +170,7 @@ function ledgerSave_(userId, text, baseRev) {
 /* ---------- 試算表（檢視用） ---------- */
 const LEDGER_TABS = {
   帳目: ['日期', '類型', '金額', '幣別', '帳戶', '轉入帳戶', '轉入金額', '分類', '備註', '分期', '自動入帳'],
-  帳戶: ['名稱', '類型', '幣別', '起始餘額', '起始日期', '末四碼', '信用額度', '結帳日', '繳款日', '使用中'],
+  帳戶: ['名稱', '類型', '幣別', '起始餘額', '起始日期', '末四碼', '信用額度', '結帳日', '繳款日', '使用中', '納入總金額'],
   預計收支: ['名稱', '類型', '金額', '帳戶', '分類', '第一次日期', '頻率', '結束日期', '使用中'],
 };
 const LEDGER_TYPE = { expense: '支出', income: '收入', transfer: '轉帳', adjust: '調整' };
@@ -198,7 +198,7 @@ function ledgerRows_(data) {
       p && t.no ? `${t.no}/${p.n}` : '', t.sch ? '是' : ''];
   });
   const acc = data.acc.map((a) => [a.name, LEDGER_KIND[a.kind] || a.kind, a.cur, Number(a.open) || 0, a.openDate || '',
-    a.last4 || '', a.kind === 'credit' ? Number(a.limit) || 0 : '', a.close || '', a.dueDay || '', a.on ? '是' : '否']);
+    a.last4 || '', a.kind === 'credit' ? Number(a.limit) || 0 : '', a.close || '', a.dueDay || '', a.on ? '是' : '否', a.noSum ? '否' : '是']);
   const sch = data.sch.map((x) => [x.name, LEDGER_TYPE[x.type] || x.type, Number(x.amt) || 0, accName(x.acc), catName(x.cat),
     x.start, LEDGER_FREQ[x.freq] || x.freq, x.end || '', x.on ? '是' : '否']);
   return { 帳目: tx, 帳戶: acc, 預計收支: sch };

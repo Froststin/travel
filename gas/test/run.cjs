@@ -1817,7 +1817,7 @@ check('LINE 新增購物：預設數量 1、不確定', splitTrip().shopping.som
   check('記帳：沒開通的人看到自己的代號，不建立資料夾', api('ledgerGet', {}, 'good:L2').error.includes('L2') && ledgerFolders().length === 1);
   check('記帳：再讀一次沿用同一個資料夾', api('ledgerGet', {}, 'good:L1').ok && ledgerFolders().length === 1);
 
-  const data = book({ acc: [{ id: 'a1', name: '薪轉帳戶', kind: 'bank', cur: 'TWD', open: 1000, on: 1 }],
+  const data = book({ acc: [{ id: 'a1', name: '薪轉帳戶', kind: 'bank', cur: 'TWD', open: 1000, on: 1 }, { id: 'a2', name: '代管帳戶', kind: 'bank', cur: 'TWD', open: 500, on: 1, noSum: 1 }],
     tx: [{ id: 't1', type: 'expense', amt: 120, acc: 'a1', cat: 'food', date: '2027-01-08', note: '=1+1 <b>x</b> 🍱' }] });
   const s1 = api('ledgerSave', { baseRev: 0, data }, 'good:L1');
   check('記帳：儲存後版本加 1', s1.ok && s1.rev === 1, JSON.stringify(s1));
@@ -1826,6 +1826,8 @@ check('LINE 新增購物：預設數量 1、不確定', splitTrip().shopping.som
   const lb = H.ledgerBooks[recOf('L1').sheetId];
   check('記帳：試算表放在自己的資料夾，只有三個分頁', lb && lb.folderId === recOf('L1').folderId && Object.keys(lb.tabs).sort().join() === ['帳戶', '帳目', '預計收支'].sort().join());
   check('記帳：試算表內容正確，開頭是 = 的備註不會變成公式', lb.tabs['帳目'][1][0] === '2027-01-08' && lb.tabs['帳目'][1][2] === 120 && lb.tabs['帳目'][1][4] === '薪轉帳戶' && lb.tabs['帳目'][1][8] === "'=1+1 <b>x</b> 🍱");
+  const sumCol = lb.tabs['帳戶'][0].indexOf('納入總金額');
+  check('記帳：試算表標示帳戶是否納入總金額，沒設定的視為納入', sumCol > 0 && lb.tabs['帳戶'][1][sumCol] === '是' && lb.tabs['帳戶'][2][sumCol] === '否');
   check('記帳：不影響旅程手帖的資料', rows('Trips').length === travelRows);
 
   check('記帳：版本不符回 409，不覆蓋', api('ledgerSave', { baseRev: 0, data: book() }, 'good:L1').status === 409 && api('ledgerGet', {}, 'good:L1').data.tx.length === 1);
