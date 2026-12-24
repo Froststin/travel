@@ -7,6 +7,7 @@
 - 前端：純 HTML／CSS／JS，不用建置工具；`index.html`、`css/`、`js/`（`config.js` 放後端網址）、`sw.js`（離線快取）、`version.json`
 - 後端：`gas/` 為 Google Apps Script（`Main.gs` 進入點、`Store.gs` 試算表存取、`Bot.gs`／`Line.gs` LINE、`Invest.gs` 投資分析的 LINE 轉送）
 - 資料存在 Google 試算表與 Drive，不另開資料庫
+- `ledger/`：記帳系統，前後端都獨立（自己的 Apps Script 專案，部署方式見 `ledger/README.md`）；旅程手帖只在 LINE 提供「記帳系統」入口，比照投資日報。旅程的「記帳」指令是旅程分帳，兩者不同
 
 ## 開發規矩
 

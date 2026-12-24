@@ -57,6 +57,7 @@ const HELP_TEXT = [
   '・門票 3000 我付 我和小明 → 只有這兩人分攤（沒寫＝大家平分）',
   '・最後加「不分帳」＝只算自己的（例：保險 904 霜 不分帳）；記完也可以點按鈕改',
   '・記帳 → 查看這趟的帳；網站預算頁可以修改、按「結清」',
+  '・記帳系統 → 開啟日常記帳（和旅程的帳分開）',
   '',
   '【旅伴】',
   '・邀請 → 產生邀請訊息，轉傳給旅伴',
@@ -139,6 +140,9 @@ function handleText_(ctx, rawText) {
   if (/^(說明|幫助|help|指令|怎麼用|使用說明|功能|\?)$/i.test(text)) return say_(ctx, textMsg_(HELP_TEXT));
   if (/^(取消|算了|不用了|不要)$/.test(text)) return say_(ctx, textMsg_('好的，已取消。'));
   if (handleInvestText_(ctx, text)) return;
+  if (/^(?:記帳系統|個人記帳)$/.test(text)) {
+    return say_(ctx, textMsg_('💰 記帳系統：日常收支、信用卡、分期與預計收支（和旅程的帳分開）', [qUri_('開啟記帳系統', LEDGER_URL), ...defaultQuick_()]));
+  }
   if (/^(?:記帳|帳目|帳本|記帳清單|看帳)$/.test(text)) return cmdExpenseView_(ctx);
   // 記帳：沒寫「付」時，名字要是某趟旅程的成員才算
   const isMember = (name) => ctx.trips.some((t) => { const hit = expenseMember_(t, name); return hit && hit !== 'ambiguous'; });

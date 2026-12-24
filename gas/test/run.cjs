@@ -1697,6 +1697,12 @@ check('LINE 新增購物：預設數量 1、不確定', splitTrip().shopping.som
   const v = api('view', { token: api('viewLink', { tripId: 'split-trip' }, 'good:U7').url.split('view=')[1] });
   check('記帳：線上檢視頁換掉成員代號', v.ok && v.trip.expenses.length === n1 && v.trip.expenses.every((x) => !x.paidBy || /^v\d+$|^gone$/.test(x.paidBy)) && !JSON.stringify(v.trip.expenses).includes(k7));
   check('說明有記帳', say('說明', 'U7').text.includes('【記帳】'));
+  const ledgerUrl = 'https://liff.line.me/2011768794-Lhly8AIw/ledger/';
+  check('記帳系統：回覆開啟按鈕，連到 LIFF 的 ledger/', say('記帳系統', 'U7').quick.some((i) => i.action.type === 'uri' && i.action.uri === ledgerUrl));
+  check('記帳系統：「個人記帳」也可以', say('個人記帳', 'U7').quick.some((i) => i.action.uri === ledgerUrl));
+  check('記帳系統：快速按鈕有記帳系統', say('今天', 'U7').quick.some((i) => i.action.uri === ledgerUrl));
+  check('記帳系統：「記帳」仍是旅程的帳', !say('記帳', 'U7').quick.slice(0, 1).some((i) => i.action.uri === ledgerUrl) && say('記帳', 'U7').text !== say('記帳系統', 'U7').text);
+  check('說明有記帳系統', say('說明', 'U7').text.includes('記帳系統'));
 
   // 個人行李：各自一份，旅伴看得到、改不到
   sp = exTrip();
