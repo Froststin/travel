@@ -11,7 +11,7 @@
 
 ## 開發規矩
 
-- 每次更新網站，`version.json` 與 `js/config.js` 的 `version` 一起加 1（兩者要一致），已開著的網頁才會自動抓新檔案
+- 每次更新網站，`version.json`、`js/config.js` 的 `version`、`ledger/index.html` 的 `VER` 一起加 1（三者要一致），已開著的網頁才會自動抓新檔案
 - 試算表欄位變更要走 `Store.gs` 的 `ensureSchema_` 並提高 `SCHEMA_VERSION`，不可手動改舊資料
 - 這是公開 repo：金鑰只放 Apps Script 指令碼屬性或 `~/Coding/KEY/`，不可寫進程式或 commit；`.clasp.json` 不進 git
 

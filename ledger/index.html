@@ -116,6 +116,12 @@ const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC
 
 /* ---------- 資料層：有 apiUrl 時存到雲端（Google 雲端硬碟），沒有時是預覽模式，存在這個瀏覽器 ---------- */
 const KEY='ledger-preview-1';let S;
+/* 自動更新：GitHub Pages 的舊網頁會在手機留 10 分鐘以上。開啟和切回時問 ../version.json，確定抓到新版網頁才重新載入；
+   正在填表單或還沒存完時先等，回到主畫面再更新。VER 每次更新要和 version.json 一致（測試會檢查） */
+const VER='68';let fresh=false,asked=0;
+const applyUpdate=()=>{if(fresh&&!ui.stack.length&&!Cloud.busy&&!Cloud.dirty&&!Cloud.fail){fresh=false;location.reload()}};
+const checkUpdate=async()=>{if(!location.protocol.startsWith('http')||Date.now()-asked<6e4)return;asked=Date.now();try{const v=(await(await fetch('../version.json?t='+asked,{cache:'no-store'})).json()).version;if(!v||v===VER)return;
+ const u=location.href.split('#')[0],[h]=await Promise.all([fetch(u,{cache:'reload'}).then(r=>r.text()),fetch('config.js',{cache:'reload'})]);if(!h.includes(`const VER='${v}'`)){asked=0;return}fresh=true;applyUpdate()}catch{}};
 const CFG=window.LEDGER_CONFIG||{},API=CFG.apiUrl||'',SKEY='ledger:session';
 const store={load(){if(API)return null;try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}},save(){if(API){Cloud.save();return true}try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{return false}}};
 /* 雲端：帳務內容不存在這台裝置，只存登入憑證。整本帳一起存，靠 rev 防止兩台裝置互相覆蓋 */
@@ -359,7 +365,7 @@ cat(){const d=D(),n=(d.name||'').trim();need(n,'請輸入分類名稱');need(!S.
 /* ---------- 操作 ---------- */
 const newTx=(date,a)=>{const l=S.tx.filter(t=>t.type==='expense'&&!t.plan).at(-1);open('tx',{type:'expense',amt:'',acc:a||(acc(l?.acc)?.on?l.acc:live()[0]?.id)||'',to:live()[1]?.id||'',cat:'',date,note:'',files:[],inst:'',n:12,feeMode:'none',fee:'',skip:''})};
 const A={
-tab(d){$('toast').hidden=true;ui.tab=d.v;render();scrollTo(0,0)},open(d){open(d.k,d.id?{id:d.id}:{})},back(){ui.stack.pop();confirmA=err='';render()},
+tab(d){if(fresh)setTimeout(applyUpdate);$('toast').hidden=true;ui.tab=d.v;render();scrollTo(0,0)},open(d){open(d.k,d.id?{id:d.id}:{})},back(){ui.stack.pop();confirmA=err='';render()},
 ym(d){ui.ym=addM(ui.ym,+d.v);const x=cl(+ui.ym.slice(0,4),+ui.ym.slice(5),+ui.date.slice(8));ui.date=ui.tab!=='day'&&x>today()?today():x;render()},full(){ui.full=!ui.full;render()},date(d){ui.date=d.v==='today'?today():d.v;ui.ym=ui.date.slice(0,7);render()},cur(d){ui.cur=d.v;render()},
 seg(d){ui.seg=d.v;ui.tab='due';render();scrollTo(0,0)},fn(){ui.fn=ui.fn===6?12:6;render()},pm(d){ui.pm=ui.pm===d.v?'':d.v;render()},
 newSch(d){if(!live().some(a=>a.kind!=='sec')){newAcc();toast('請先建立一個帳戶');return}newSch({date:d.v||addD(today(),1)})},
@@ -408,12 +414,12 @@ $('dlg').addEventListener('cancel',e=>{if(e.target===$('dlg')){e.preventDefault(
 $('dlg').addEventListener('submit',e=>{e.preventDefault();const k=top()?.k;if(!SAVE[k])return;try{err='';SAVE[k]()}catch(x){if(typeof x!=='string')throw x;err=x;$('er').innerHTML=`<p class="err">${esc(x)}</p>`}});
 $('dlg').addEventListener('input',e=>{const n=e.target.name;if(n){D()[n]=e.target.value;window.claude?.hot?.snapshot(()=>({ui}));live2()}});
 $('dlg').addEventListener('change',async e=>{const t=e.target;if(t.tagName==='SELECT'){render();return}const k=t.dataset.up;if(!k||!t.files[0])return;const d=D();try{const u=await shrink(t.files[0],k),i=uid();S.files[i]=u;if(k==='rec')d.files.push(i);else d.img=i;err=''}catch{err='無法讀取這張圖片，請改用 JPG 或 PNG'}render();if(err&&$('er'))$('sb').scrollTop=$('sb').scrollHeight});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S){if(API&&Cloud.fail&&!Cloud.busy)Cloud.save();const n=runSch();if(n){store.save();if(!ui.stack.length)render();toast(`已自動記入 ${n} 筆預計收支`)}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S){checkUpdate();if(API&&Cloud.fail&&!Cloud.busy)Cloud.save();const n=runSch();if(n){store.save();if(!ui.stack.length)render();toast(`已自動記入 ${n} 筆預計收支`)}}});
 addEventListener('online',()=>{if(S&&API&&Cloud.fail&&!Cloud.busy)Cloud.save()});
 addEventListener('beforeunload',e=>{if(API&&(Cloud.busy||Cloud.fail))e.preventDefault()});
 const start=d=>{const q=new URLSearchParams(location.search).get('tab')||location.hash.slice(1);if(q==='plan'){ui.tab='due';ui.seg='plan'}else if(P[q])ui.tab=q;$('nav').hidden=false;if(!API)S=store.load();
  let fresh=0;if(!S?.acc){seed();fresh=1;if(API){Object.assign(S,{acc:[],tx:[],plan:[],sch:[],bud:{},files:{}});delete S.users}}
- S.sch??=[];S.bud??={};const an=runSch(),fx=fixPlanDates(),had=S.plan.some(p=>p.kind==='buy'&&!p.paid),pd=fixPaid();if(an||fx||had||fresh&&API)store.save();if(d?.ui)Object.assign(ui,d.ui);try{render()}catch{ui.stack=[];render()}if(pd)toast(`${pd} 筆分期的先前期數已視為繳過`);else if(an)toast(`已自動記入 ${an} 筆預計收支`);window.claude?.hot?.snapshot(()=>({ui}))};
+ S.sch??=[];S.bud??={};const an=runSch(),fx=fixPlanDates(),had=S.plan.some(p=>p.kind==='buy'&&!p.paid),pd=fixPaid();if(an||fx||had||fresh&&API)store.save();if(d?.ui)Object.assign(ui,d.ui);try{render()}catch{ui.stack=[];render()}if(pd)toast(`${pd} 筆分期的先前期數已視為繳過`);else if(an)toast(`已自動記入 ${an} 筆預計收支`);window.claude?.hot?.snapshot(()=>({ui}));checkUpdate()};
 /* 雲端模式：有登入憑證就直接讀帳，不必載入 LINE 的程式；沒有才用 LINE 登入。?tab= 在 liff.init 之後才讀 */
 const boot=async()=>{if(!API)return start(window.claude?.hot?.data);gate('load');let name='';
  if(!Cloud.has()){try{await initLiff()}catch{return gate('err','LINE 登入元件載入失敗，請確認網路後重試')}if(!liff.isLoggedIn())return gate('login');try{name=(await liff.getProfile()).displayName}catch{}}

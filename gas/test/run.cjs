@@ -1869,6 +1869,8 @@ const root = path.join(__dirname, '..', '..');
 const cfgVersion = (fs.readFileSync(path.join(root, 'js/config.js'), 'utf8').match(/version: '(\d+)'/) || [])[1];
 check('網站版本號：js/config.js 與 version.json 一致', !!cfgVersion && cfgVersion === JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).version, cfgVersion);
 
+check('網站版本號：ledger/index.html 的 VER 與 version.json 一致', (fs.readFileSync(path.join(root, 'ledger/index.html'), 'utf8').match(/const VER='(\d+)'/) || [])[1] === cfgVersion);
+
 const apiOf = (f) => (fs.readFileSync(path.join(root, f), 'utf8').match(/apiUrl: '([^']+)'/) || [])[1];
 check('記帳系統：ledger/config.js 的 apiUrl 和 js/config.js 一致', !!apiOf('js/config.js') && apiOf('ledger/config.js') === apiOf('js/config.js'));
 
