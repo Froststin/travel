@@ -1797,12 +1797,74 @@ check('LINE 新增購物：預設數量 1、不確定', splitTrip().shopping.som
   flags.mapPage = null;
 }
 
+/* ---------- 記帳系統（Ledger.gs） ---------- */
+{
+  const book = (extra = {}) => ({ acc: [], tx: [], cat: [{ id: 'food', name: '餐飲', type: 'expense' }], plan: [], sch: [], files: {}, bud: {}, ...extra });
+  const recOf = (u) => { ctx.__u = u; return JSON.parse(props[run('ledgerKey_(__u)')] || 'null'); };
+  const fileOf = (u) => files.find((f) => f.id === recOf(u).fileId);
+  const ledgerFolders = () => Object.keys(H.folderParents).filter((id) => H.folderParents[id] === props.LEDGER_ROOT_FOLDER_ID);
+  const travelRows = rows('Trips').length;
+
+  check('記帳：要登入', api('ledgerGet', {}, 'bad').status === 401);
+  const g1 = api('ledgerGet', { name: '小明' }, 'good:L1');
+  check('記帳：名單空白時第一位使用者自動加入，帳本是空的', g1.ok && g1.data === null && g1.rev === 0 && props.LEDGER_USERS === 'L1', JSON.stringify(g1));
+  check('記帳：建立自己的資料夾（在「記帳資料」底下，名稱不含 userId）', ledgerFolders().length === 1 && /^folder-小明_[A-Z2-9]{6}$/.test(ledgerFolders()[0]) && !ledgerFolders()[0].includes('L1'));
+  check('記帳：和旅程手帖的使用者名單分開', props.ALLOWED_USERS === '' && api('ledgerGet', {}, 'good:L2').status === 403);
+  check('記帳：沒開通的人看到自己的代號，不建立資料夾', api('ledgerGet', {}, 'good:L2').error.includes('L2') && ledgerFolders().length === 1);
+  check('記帳：再讀一次沿用同一個資料夾', api('ledgerGet', {}, 'good:L1').ok && ledgerFolders().length === 1);
+
+  const data = book({ acc: [{ id: 'a1', name: '薪轉帳戶', kind: 'bank', cur: 'TWD', open: 1000, on: 1 }],
+    tx: [{ id: 't1', type: 'expense', amt: 120, acc: 'a1', cat: 'food', date: '2027-01-08', note: '=1+1 <b>x</b> 🍱' }] });
+  const s1 = api('ledgerSave', { baseRev: 0, data }, 'good:L1');
+  check('記帳：儲存後版本加 1', s1.ok && s1.rev === 1, JSON.stringify(s1));
+  const g2 = api('ledgerGet', {}, 'good:L1');
+  check('記帳：讀回內容完全一致', JSON.stringify(g2.data) === JSON.stringify(data) && g2.rev === 1);
+  const lb = H.ledgerBooks[recOf('L1').sheetId];
+  check('記帳：試算表放在自己的資料夾，只有三個分頁', lb && lb.folderId === recOf('L1').folderId && Object.keys(lb.tabs).sort().join() === ['帳戶', '帳目', '預計收支'].sort().join());
+  check('記帳：試算表內容正確，開頭是 = 的備註不會變成公式', lb.tabs['帳目'][1][0] === '2027-01-08' && lb.tabs['帳目'][1][2] === 120 && lb.tabs['帳目'][1][4] === '薪轉帳戶' && lb.tabs['帳目'][1][8] === "'=1+1 <b>x</b> 🍱");
+  check('記帳：不影響旅程手帖的資料', rows('Trips').length === travelRows);
+
+  check('記帳：版本不符回 409，不覆蓋', api('ledgerSave', { baseRev: 0, data: book() }, 'good:L1').status === 409 && api('ledgerGet', {}, 'good:L1').data.tx.length === 1);
+  check('記帳：格式錯誤回 400', ['x', null, [], { acc: 'x' }].every((d) => api('ledgerSave', { baseRev: 1, data: d }, 'good:L1').status === 400));
+  check('記帳：太大回 413', api('ledgerSave', { baseRev: 1, data: book({ files: { x: 'a'.repeat(21 * 1024 * 1024) } }) }, 'good:L1').status === 413);
+  flags.failSetContent = true;
+  const sf = api('ledgerSave', { baseRev: 1, data: book() }, 'good:L1');
+  flags.failSetContent = false;
+  check('記帳：寫入失敗時版本不變', !sf.ok && recOf('L1').rev === 1 && api('ledgerGet', {}, 'good:L1').data.tx.length === 1);
+  const sheetId = recOf('L1').sheetId;
+  const keep = H.ledgerBooks[sheetId];
+  delete H.ledgerBooks[sheetId];
+  flags.failLedgerSheet = true;
+  const s2 = api('ledgerSave', { baseRev: 1, data: book() }, 'good:L1');
+  flags.failLedgerSheet = false;
+  H.ledgerBooks[sheetId] = keep;
+  check('記帳：試算表更新失敗時，正本仍然存好', s2.ok && s2.rev === 2 && fileOf('L1').text === JSON.stringify(book()));
+
+  props.LEDGER_USERS = 'L1,L2';
+  const gB = api('ledgerGet', { name: '小華' }, 'good:L2');
+  const sB = api('ledgerSave', { baseRev: 0, data: book({ tx: [{ id: 'b1' }] }) }, 'good:L2');
+  check('記帳：加入名單後有自己的資料夾與帳本', gB.ok && gB.data === null && sB.rev === 1 && ledgerFolders().length === 2);
+  check('記帳：彼此看不到對方的帳', api('ledgerGet', {}, 'good:L1').data.tx.length === 0 && api('ledgerGet', {}, 'good:L2').data.tx[0].id === 'b1');
+  check('記帳：網站送來的 userId 一律忽略', api('ledgerGet', { userId: 'L1', u: 'L1' }, 'good:L2').data.tx[0].id === 'b1');
+  const sess = api('ledgerGet', {}, 'good:L2').session.token;
+  check('記帳：可以用旅程手帖的登入憑證', apiS('ledgerGet', {}, sess).data.tx[0].id === 'b1');
+  props.LEDGER_USERS = 'L1';
+  check('記帳：移出名單後立即無法使用', apiS('ledgerGet', {}, sess).status === 403);
+  props.LEDGER_USERS = 'L1,L2';
+  tick();
+  check('記帳：登出所有裝置後憑證失效', apiS('logout', {}, sess).ok && apiS('ledgerGet', {}, sess).status === 401);
+  check('記帳：旅程手帖的 API 不受影響', api('list', {}, 'good:L1').ok);
+}
+
 /* ---------- 網站版本號 ---------- */
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..', '..');
 const cfgVersion = (fs.readFileSync(path.join(root, 'js/config.js'), 'utf8').match(/version: '(\d+)'/) || [])[1];
 check('網站版本號：js/config.js 與 version.json 一致', !!cfgVersion && cfgVersion === JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).version, cfgVersion);
+
+const apiOf = (f) => (fs.readFileSync(path.join(root, f), 'utf8').match(/apiUrl: '([^']+)'/) || [])[1];
+check('記帳系統：ledger/config.js 的 apiUrl 和 js/config.js 一致', !!apiOf('js/config.js') && apiOf('ledger/config.js') === apiOf('js/config.js'));
 
 console.log(failures ? `\n${failures} 項失敗` : '\n全部通過');
 process.exit(failures ? 1 : 0);

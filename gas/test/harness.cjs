@@ -61,6 +61,7 @@ const sent = [];
 const cache = new Map();
 const files = [];
 const lockLog = [];
+const ledgerBooks = {};
 
 const folderSeq = {};
 const folderParents = {}; // 資料夾 id → 建在哪個資料夾裡（空字串＝最上層）
@@ -78,9 +79,11 @@ function makeFolder(folderId) {
     isTrashed: () => (flags.trashedFolders || []).includes(folderId),
     createFile: (blob) => {
       const file = { id: `drivefile-${files.length}-${sent.length}`, folderId, blob, sharing: null, trashed: false,
+        text: blob && typeof blob.content === 'string' ? blob.content : null, // 記帳的 ledger.json：文字內容
         getId() { return this.id; }, getUrl() { return `https://drive.google.com/file/d/${this.id}/view`; },
         setSharing(a, p) { this.sharing = `${a}/${p}`; return this; }, setTrashed(v) { this.trashed = v; return this; },
-        getBlob: () => ({ getContentType: () => 'image/jpeg', getBytes: () => [1, 2, 3] }) };
+        setContent(t) { if (flags.failSetContent) throw new Error('模擬寫入失敗'); this.text = t; return this; },
+        getBlob: () => ({ getContentType: () => 'image/jpeg', getBytes: () => [1, 2, 3], getDataAsString: () => file.text ?? '' }) };
       files.push(file);
       return file;
     },
@@ -105,7 +108,25 @@ const ctx = {
     base64Decode: (s) => [...Buffer.from(s, 'base64')],
     DigestAlgorithm: { SHA_256: 'sha256' },
   },
-  SpreadsheetApp: { openById: () => ({ getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => (sheets[n] = makeSheet(n)) }) },
+  SpreadsheetApp: {
+    // 記帳的「帳本」試算表另外存在 ledgerBooks，不和旅程手帖的試算表混在一起
+    openById: (id) => (ledgerBooks[id] ? ledgerBooks[id].book : { getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => (sheets[n] = makeSheet(n)) }),
+    create: () => {
+      if (flags.failLedgerSheet) throw new Error('模擬建立試算表失敗');
+      const id = `ledger-book-${Object.keys(ledgerBooks).length + 1}`;
+      const tabs = { 工作表1: [] };
+      const tab = (name) => ({
+        getName: () => name,
+        clearContents() { tabs[name] = []; return this; },
+        getRange: (r, c, nr, nc) => ({ setValues(v) { if (v.length !== nr || v.some((row) => row.length !== nc)) throw new Error('範圍大小不符'); tabs[name] = v; return this; } }),
+        setFrozenRows() {},
+      });
+      const book = { getId: () => id, getSheetByName: (n) => (tabs[n] ? tab(n) : null), insertSheet: (n) => { tabs[n] = []; return tab(n); },
+        getSheets: () => Object.keys(tabs).map(tab), deleteSheet: (sh) => { delete tabs[sh.getName()]; } };
+      ledgerBooks[id] = { book, tabs, folderId: '' };
+      return book;
+    },
+  },
   // lockLog 記錄拿鎖、放鎖與鎖內做的慢事，測試用來確認慢的事都在鎖外面
   LockService: { getScriptLock: () => ({
     waitLock() { if (flags.lockBusy) throw new Error('Lock timeout'); lockLog.push('lock'); },
@@ -134,6 +155,7 @@ const ctx = {
         const list = flags.sheetParent ? [makeFolder(flags.sheetParent)] : [];
         return { getParents: () => ({ hasNext: () => list.length > 0, next: () => list.shift() }) };
       }
+      if (ledgerBooks[id]) return { moveTo(f) { ledgerBooks[id].folderId = f.getId(); return this; } };
       return files.find((f) => f.id === id) || { setTrashed() {}, getBlob: () => ({ getContentType: () => 'image/jpeg', getBytes: () => [1, 2, 3] }) };
     },
   },
@@ -204,4 +226,4 @@ const run = (code) => vm.runInContext(code, ctx);
 run('var __clearCache = () => { for (const k in tableCache_) delete tableCache_[k]; }');
 
 
-module.exports = { ctx, run, sheets, props, sent, flags, writes, cache, files, lockLog, folderParents };
+module.exports = { ctx, run, sheets, props, sent, flags, writes, cache, files, lockLog, folderParents, ledgerBooks };

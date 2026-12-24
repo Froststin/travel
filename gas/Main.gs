@@ -166,6 +166,10 @@ function apiAction_(userId, body) {
         return { hit, reason: hit ? '' : (geocodePlace_.lastError || 'none') };
       }
 
+    case 'ledgerGet':
+    case 'ledgerSave':
+      return ledgerAction_(userId, body); // 記帳系統（Ledger.gs）
+
     case 'shopPhotos':
       return { photos: shopPhotos_(userId, body.fileIds) };
 
